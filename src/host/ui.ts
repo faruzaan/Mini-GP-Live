@@ -3,6 +3,7 @@ import { CARS } from '../shared/cars';
 import type { CarId } from '../shared/cars';
 import { carSvg } from '../shared/car-svg';
 import { RACE, type RaceCarState, type RoomState } from '../shared/protocol';
+import type { QualityMode } from './quality';
 import {
   LANE_OFFSETS,
   TRACK_WIDTH,
@@ -20,6 +21,7 @@ export interface HostUICallbacks {
   onSoundToggle: () => boolean;
   onFullscreen: () => void;
   onCountdownLabel: (label: string) => void;
+  onQuality: (mode: QualityMode) => void;
 }
 
 function el<T extends HTMLElement>(id: string): T {
@@ -172,6 +174,8 @@ export class HostUI {
   private readonly winnerTitle = el<HTMLElement>('winner-title');
   private readonly winnerSub = el<HTMLElement>('winner-sub');
   private readonly podium = el<HTMLElement>('podium');
+  private readonly broadcastBanner = el<HTMLElement>('broadcast-banner');
+  private readonly broadcastBannerText = el<HTMLElement>('broadcast-banner-text');
   private readonly confetti = new Confetti(el<HTMLCanvasElement>('confetti'));
   private readonly minimapCtx: CanvasRenderingContext2D;
   private readonly minimapTrack = centerlineSamples(220);
@@ -195,7 +199,11 @@ export class HostUI {
   private countdownLabel = '';
   private toastTimer = 0;
   private lastMinimapDraw = 0;
+  private finalLapAnnounced = false;
+  private photoFinishAnnounced = false;
+  private broadcastTimer = 0;
   private readonly cameraButtons: Array<[HTMLButtonElement, CameraMode]>;
+  private readonly qualityButtons: Array<[HTMLButtonElement, QualityMode]>;
 
   constructor(private readonly callbacks: HostUICallbacks) {
     const minimapContext = this.minimapCanvas.getContext('2d');
@@ -242,6 +250,15 @@ export class HostUI {
     ];
     for (const [button, mode] of this.cameraButtons) {
       button.addEventListener('click', () => this.selectCamera(mode));
+    }
+
+    this.qualityButtons = [
+      [el<HTMLButtonElement>('quality-auto'), 'auto'],
+      [el<HTMLButtonElement>('quality-high'), 'high'],
+      [el<HTMLButtonElement>('quality-low'), 'low'],
+    ];
+    for (const [button, mode] of this.qualityButtons) {
+      button.addEventListener('click', () => this.selectQuality(mode));
     }
 
     this.lapTotal.textContent = String(RACE.laps);
@@ -356,6 +373,12 @@ export class HostUI {
       this.qrModal.hidden = true;
     }
 
+    if (state.phase !== 'racing') {
+      this.hideBroadcastBanner();
+      this.finalLapAnnounced = false;
+      this.photoFinishAnnounced = false;
+    }
+
     this.playerCount.textContent = String(state.players);
     this.hudPlayers.textContent = String(state.players);
     this.lapTotal.textContent = String(state.laps);
@@ -406,6 +429,28 @@ export class HostUI {
     if (state.phase === 'finished' && !this.finishShown && state.finishedAt) {
       if (serverNow - state.finishedAt >= RACE.finishOverlayDelayMs) {
         this.showFinish(state);
+      }
+    }
+
+    if (state.phase === 'racing') {
+      const leader = [...state.cars].sort((a, b) => a.rank - b.rank)[0];
+      const second = [...state.cars].sort((a, b) => a.rank - b.rank)[1];
+      if (leader) {
+        const lapSpan = state.raceDistance / state.laps;
+        if (!this.finalLapAnnounced && leader.progress >= lapSpan * (state.laps - 1)) {
+          this.finalLapAnnounced = true;
+          this.announceBroadcast('FINAL LAP');
+        }
+        const remaining = state.raceDistance - leader.progress;
+        if (
+          !this.photoFinishAnnounced &&
+          second &&
+          remaining < 24 &&
+          leader.progress - second.progress < 3
+        ) {
+          this.photoFinishAnnounced = true;
+          this.announceBroadcast('PHOTO FINISH');
+        }
       }
     }
 
@@ -537,6 +582,25 @@ export class HostUI {
     }
   }
 
+  private announceBroadcast(text: string): void {
+    this.broadcastBannerText.textContent = text;
+    this.broadcastBanner.hidden = false;
+    this.broadcastBanner.classList.add('show');
+    window.clearTimeout(this.broadcastTimer);
+    this.broadcastTimer = window.setTimeout(() => {
+      this.broadcastBanner.classList.remove('show');
+      window.setTimeout(() => {
+        this.broadcastBanner.hidden = true;
+      }, 280);
+    }, 3200);
+  }
+
+  private hideBroadcastBanner(): void {
+    window.clearTimeout(this.broadcastTimer);
+    this.broadcastBanner.classList.remove('show');
+    this.broadcastBanner.hidden = true;
+  }
+
   private showFinish(state: RoomState): void {
     this.finishShown = true;
     const winner = state.winnerCarId ? CARS_BY_ID.get(state.winnerCarId) : undefined;
@@ -585,6 +649,17 @@ export class HostUI {
       button.classList.toggle('active', buttonMode === mode);
     }
     this.callbacks.onCamera(mode);
+  }
+
+  setQuality(mode: QualityMode): void {
+    for (const [button, buttonMode] of this.qualityButtons) {
+      button.classList.toggle('active', buttonMode === mode);
+    }
+  }
+
+  selectQuality(mode: QualityMode): void {
+    this.setQuality(mode);
+    this.callbacks.onQuality(mode);
   }
 
   toggleControls(): void {

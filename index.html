@@ -79,6 +79,10 @@
           <div id="countdown" class="countdown" hidden></div>
           <div id="race-status" class="race-status">MENUNGGU PESERTA</div>
         </div>
+        <div id="broadcast-banner" class="broadcast-banner" hidden>
+          <span class="broadcast-kicker">RACE CONTROL</span>
+          <strong id="broadcast-banner-text">FINAL LAP</strong>
+        </div>
 
         <div class="race-right">
           <div class="minimap-shell">
@@ -108,10 +112,14 @@
         <button id="btn-start" title="Mulai (S)">▶ Start</button>
         <button id="btn-reset" title="Reset (R)">⟲ Reset</button>
         <div class="admin-sep"></div>
-        <button id="cam-auto" class="cam active" title="Kamera otomatis (0)">AUTO</button>
+        <button id="cam-auto" class="cam active" title="Director kamera otomatis (0)">DIRECTOR</button>
         <button id="cam-chase" class="cam" title="Chase (1)">CHASE</button>
         <button id="cam-wide" class="cam" title="Wide (2)">WIDE</button>
         <button id="cam-finish" class="cam" title="Finish (3)">FINISH</button>
+        <div class="admin-sep"></div>
+        <button id="quality-auto" class="quality active" title="Kualitas otomatis, disarankan untuk iGPU">AUTO</button>
+        <button id="quality-high" class="quality" title="Kualitas tinggi, butuh GPU lebih kuat">HIGH</button>
+        <button id="quality-low" class="quality" title="Kualitas ringan">LOW</button>
         <div class="admin-sep"></div>
         <button id="btn-sound" title="Suara">SOUND ON</button>
         <button id="btn-fullscreen" title="Fullscreen (F)">⛶</button>
@@ -119,6 +127,7 @@
       </div>
 
       <div id="toast" class="toast"></div>
+      <div id="perf-hud" class="perf-hud" hidden></div>
       <div id="conn-banner" class="conn-banner" hidden>Menghubungkan ulang ke server…</div>
       <div id="reloading-note" class="reloading-note" hidden>Menyiapkan room…</div>
 

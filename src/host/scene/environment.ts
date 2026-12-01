@@ -11,6 +11,7 @@ import {
   type TrackSample,
 } from '../../shared/track';
 import {
+  createAdWallTexture,
   createAsphaltTexture,
   createBannerTexture,
   createCheckerTexture,
@@ -157,14 +158,16 @@ function addSky(scene: THREE.Scene): void {
   scene.add(stars);
 }
 
-function addLights(scene: THREE.Scene): void {
-  const hemisphere = new THREE.HemisphereLight(0xb5c8ff, 0x1d2814, 1.35);
+function addLights(scene: THREE.Scene): THREE.DirectionalLight {
+  // Two light sources only: this keeps the physically based shader cheap on
+  // integrated GPUs. Stadium character comes from emissive signs and fog.
+  const hemisphere = new THREE.HemisphereLight(0xc6d5ff, 0x263322, 2.15);
   scene.add(hemisphere);
 
-  const key = new THREE.DirectionalLight(0xfff4df, 3.2);
+  const key = new THREE.DirectionalLight(0xfff4df, 3.25);
   key.position.set(58, 95, 42);
-  key.castShadow = true;
-  key.shadow.mapSize.set(2048, 2048);
+  key.castShadow = false;
+  key.shadow.mapSize.set(1024, 1024);
   key.shadow.camera.near = 10;
   key.shadow.camera.far = 240;
   key.shadow.camera.left = -110;
@@ -176,21 +179,7 @@ function addLights(scene: THREE.Scene): void {
   key.target.position.set(8, 0, 12);
   scene.add(key);
   scene.add(key.target);
-
-  const rim = new THREE.DirectionalLight(0x7ca4ff, 1.15);
-  rim.position.set(-60, 45, -70);
-  scene.add(rim);
-
-  // Warm trackside fill aimed at the start straight, roughly where the camera lives.
-  const frontFill = new THREE.DirectionalLight(0xffd7a8, 1.5);
-  frontFill.position.set(10, 34, 90);
-  frontFill.target.position.set(5, 0, 20);
-  scene.add(frontFill);
-  scene.add(frontFill.target);
-
-  const glow = new THREE.PointLight(0xffe3b5, 260, 90, 2);
-  glow.position.set(0, 22, 44);
-  scene.add(glow);
+  return key;
 }
 
 function addGround(scene: THREE.Scene): void {
@@ -219,8 +208,11 @@ function addTrack(scene: THREE.Scene, anisotropy: number): void {
   const roadMaterial = new THREE.MeshStandardMaterial({
     map: asphalt,
     color: 0xffffff,
-    roughness: 0.96,
-    metalness: 0.02,
+    roughness: 0.92,
+    metalness: 0.03,
+    emissive: new THREE.Color(0x252b33),
+    emissiveMap: asphalt,
+    emissiveIntensity: 0.26,
     side: THREE.DoubleSide,
   });
   const road = new THREE.Mesh(
@@ -277,6 +269,41 @@ function addTrack(scene: THREE.Scene, anisotropy: number): void {
     );
     curb.receiveShadow = true;
     scene.add(curb);
+  }
+
+  // Low advertising wall around the circuit. One repeated texture and one draw
+  // call make the venue read as a floodlit stadium instead of an empty void.
+  const adTexture = createAdWallTexture(anisotropy);
+  const wallMaterial = new THREE.MeshBasicMaterial({
+    map: adTexture,
+    color: 0xc3c9d2,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const wallCount = CENTERLINE.length;
+  for (const side of [-1, 1] as const) {
+    const positions: number[] = [];
+    const uvs: number[] = [];
+    const indices: number[] = [];
+    for (let i = 0; i <= wallCount; i += 1) {
+      const s = CENTERLINE[i % wallCount];
+      const offset = side * (HALF_WIDTH + 2.95);
+      const u = (i / wallCount) * 26;
+      positions.push(s.x + s.nx * offset, 0.05, s.z + s.nz * offset);
+      positions.push(s.x + s.nx * offset, 1.18, s.z + s.nz * offset);
+      uvs.push(u, 1, u, 0);
+    }
+    for (let i = 0; i < wallCount; i += 1) {
+      const a = i * 2;
+      indices.push(a, a + 1, a + 2, a + 1, a + 3, a + 2);
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+    const wall = new THREE.Mesh(geometry, wallMaterial);
+    scene.add(wall);
   }
 
   const start = sampleAtDistance(0);
@@ -347,7 +374,7 @@ function addBarriers(scene: THREE.Scene): void {
       barriers.setMatrixAt(index, matrix);
       const isAccent = Math.abs(d - TRACK_LENGTH / 2) < 34;
       if (isAccent) {
-        color.setHex(rand() > 0.5 ? 0xd7ff3f : 0x1c2637);
+        color.setHex(rand() > 0.5 ? 0xf4f6fb : 0x263140);
       } else {
         color.setHex(rand() > 0.12 ? 0x192231 : 0x2b3548);
       }
@@ -362,10 +389,10 @@ function addBarriers(scene: THREE.Scene): void {
 
 function addSigns(scene: THREE.Scene, anisotropy: number): void {
   const signs: Array<{ text: string; sub: string; color: string; offset: number; side: 1 | -1 }> = [
-    { text: 'TAP', sub: 'UNTUK BOOST', color: '#d7ff3f', offset: TRACK_LENGTH * 0.08, side: 1 },
-    { text: 'BOOST', sub: 'ENERGI TIM', color: '#63e6ff', offset: TRACK_LENGTH * 0.21, side: 1 },
-    { text: 'WIN', sub: 'SATU JUARA', color: '#ffd028', offset: TRACK_LENGTH * 0.74, side: -1 },
-    { text: 'MINI GP', sub: 'LIVE', color: '#ff7a18', offset: TRACK_LENGTH * 0.88, side: 1 },
+    { text: 'TURBO', sub: 'ENERGY PARTNER', color: '#f4f6fb', offset: TRACK_LENGTH * 0.08, side: 1 },
+    { text: 'PIT', sub: 'LANE', color: '#ffd166', offset: TRACK_LENGTH * 0.21, side: 1 },
+    { text: 'LIVE', sub: 'RACE CONTROL', color: '#f4f6fb', offset: TRACK_LENGTH * 0.74, side: -1 },
+    { text: 'MGP', sub: 'MOTORSPORT', color: '#ff5a4e', offset: TRACK_LENGTH * 0.88, side: 1 },
   ];
 
   for (const sign of signs) {
@@ -393,7 +420,13 @@ function addSigns(scene: THREE.Scene, anisotropy: number): void {
   }
 }
 
-function addGrandstand(scene: THREE.Scene, anisotropy: number): void {
+interface CrowdVisual {
+  mesh: THREE.InstancedMesh;
+  base: THREE.Matrix4[];
+  phases: number[];
+}
+
+function addGrandstand(scene: THREE.Scene, anisotropy: number): CrowdVisual {
   const stand = new THREE.Group();
   const rows = 5;
   const rowDepth = 3.2;
@@ -406,9 +439,10 @@ function addGrandstand(scene: THREE.Scene, anisotropy: number): void {
 
   const crowdGeometry = new THREE.BoxGeometry(0.34, 0.6, 0.34);
   const crowdMaterial = new THREE.MeshStandardMaterial({ roughness: 0.85, color: 0xffffff });
-  const crowdPalette = [0xd7ff3f, 0xffffff, 0xff5a4e, 0x4f8cff, 0xffd028, 0x8b6bff, 0x202a3a];
+  const crowdPalette = [0xf4f6fb, 0xe3e8f1, 0xff5a4e, 0x4f8cff, 0xffd166, 0x7d8aa6, 0x202a3a, 0xc72c36];
   const crowdMatrices: THREE.Matrix4[] = [];
   const crowdColors: THREE.Color[] = [];
+  const crowdPhases: number[] = [];
   const rand = mulberry32(123);
 
   for (let row = 0; row < rows; row += 1) {
@@ -432,6 +466,7 @@ function addGrandstand(scene: THREE.Scene, anisotropy: number): void {
       );
       crowdMatrices.push(matrix);
       crowdColors.push(new THREE.Color(crowdPalette[Math.floor(rand() * crowdPalette.length)]));
+      crowdPhases.push(rand() * Math.PI * 2);
     }
   }
 
@@ -457,6 +492,11 @@ function addGrandstand(scene: THREE.Scene, anisotropy: number): void {
   stand.add(backWall);
 
   scene.add(stand);
+  return {
+    mesh: crowd,
+    base: crowdMatrices.map((matrix) => matrix.clone()),
+    phases: crowdPhases,
+  };
 }
 
 function addFloodlights(scene: THREE.Scene): void {
@@ -490,7 +530,8 @@ function addFloodlights(scene: THREE.Scene): void {
   }
 }
 
-function addFlags(scene: THREE.Scene): void {
+function addFlags(scene: THREE.Scene): THREE.Mesh[] {
+  const flags: THREE.Mesh[] = [];
   const distances = [0.12, 0.27, 0.45, 0.62, 0.79, 0.93];
   distances.forEach((fraction, index) => {
     const s = sampleAtDistance(fraction * TRACK_LENGTH);
@@ -515,9 +556,12 @@ function addFlags(scene: THREE.Scene): void {
       }),
     );
     flag.position.set(1.32, 6.85, 0);
+    flag.userData.phase = index * 0.9;
     group.add(flag);
+    flags.push(flag);
     scene.add(group);
   });
+  return flags;
 }
 
 function addTrees(scene: THREE.Scene): void {
@@ -600,6 +644,7 @@ function addPitGarages(scene: THREE.Scene): void {
 
 const JUMBO_WIDTH = 1024;
 const JUMBO_HEIGHT = 512;
+const JUMBO_PIXEL_SCALE = 0.5;
 
 class Jumbotron {
   private readonly canvas: HTMLCanvasElement;
@@ -608,14 +653,18 @@ class Jumbotron {
 
   constructor(anisotropy: number) {
     this.canvas = document.createElement('canvas');
-    this.canvas.width = JUMBO_WIDTH;
-    this.canvas.height = JUMBO_HEIGHT;
+    this.canvas.width = Math.round(JUMBO_WIDTH * JUMBO_PIXEL_SCALE);
+    this.canvas.height = Math.round(JUMBO_HEIGHT * JUMBO_PIXEL_SCALE);
     const ctx = this.canvas.getContext('2d');
     if (!ctx) throw new Error('Canvas 2D not available');
     this.ctx = ctx;
+    this.ctx.scale(JUMBO_PIXEL_SCALE, JUMBO_PIXEL_SCALE);
     this.texture = new THREE.CanvasTexture(this.canvas);
     this.texture.colorSpace = THREE.SRGBColorSpace;
     this.texture.anisotropy = anisotropy;
+    this.texture.minFilter = THREE.LinearFilter;
+    this.texture.magFilter = THREE.LinearFilter;
+    this.texture.generateMipmaps = false;
     this.drawDefault();
   }
 
@@ -650,7 +699,7 @@ class Jumbotron {
     gradient.addColorStop(1, '#07101d');
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, JUMBO_WIDTH, JUMBO_HEIGHT);
-    ctx.strokeStyle = 'rgba(215,255,63,0.16)';
+    ctx.strokeStyle = 'rgba(255,209,102,0.16)';
     ctx.lineWidth = 2;
     for (let i = 0; i < 16; i += 1) {
       ctx.beginPath();
@@ -658,7 +707,7 @@ class Jumbotron {
       ctx.lineTo(i * 70, JUMBO_HEIGHT);
       ctx.stroke();
     }
-    ctx.fillStyle = 'rgba(215,255,63,0.95)';
+    ctx.fillStyle = 'rgba(255,209,102,0.95)';
     ctx.fillRect(0, 0, JUMBO_WIDTH, 8);
     ctx.fillStyle = 'rgba(255,255,255,0.08)';
     ctx.fillRect(0, 76, JUMBO_WIDTH, 1);
@@ -677,7 +726,7 @@ class Jumbotron {
     ctx.font = '700 28px Orbitron, Inter, sans-serif';
     ctx.fillText('LIVE', JUMBO_WIDTH - 42, 42);
     ctx.textAlign = 'center';
-    ctx.fillStyle = 'rgba(215,255,63,0.8)';
+    ctx.fillStyle = 'rgba(255,209,102,0.8)';
     ctx.font = '700 22px Orbitron, Inter, sans-serif';
     ctx.fillText(`ROOM ${roomCode}`, JUMBO_WIDTH / 2, 42);
   }
@@ -689,7 +738,7 @@ class Jumbotron {
     this.ctx.fillStyle = '#f4f6fb';
     this.ctx.font = '900 88px Orbitron, Inter, sans-serif';
     this.ctx.fillText('SIAP UNTUK BALAPAN?', JUMBO_WIDTH / 2, 250);
-    this.ctx.fillStyle = '#d7ff3f';
+    this.ctx.fillStyle = '#ffd166';
     this.ctx.font = '700 34px Orbitron, Inter, sans-serif';
     this.ctx.fillText('SCAN QR DI LAYAR UTAMA', JUMBO_WIDTH / 2, 330);
     this.texture.needsUpdate = true;
@@ -706,7 +755,7 @@ class Jumbotron {
       ctx.fillStyle = '#f4f6fb';
       ctx.font = '900 62px Orbitron, Inter, sans-serif';
       ctx.fillText('SIAP UNTUK BALAPAN?', JUMBO_WIDTH / 2, 216);
-      ctx.fillStyle = '#d7ff3f';
+      ctx.fillStyle = '#ffd166';
       ctx.font = '700 72px Orbitron, Inter, sans-serif';
       ctx.fillText(state.roomCode, JUMBO_WIDTH / 2, 314);
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -714,7 +763,7 @@ class Jumbotron {
       ctx.fillText('SCAN QR · PILIH MOBIL · TAP BOOST', JUMBO_WIDTH / 2, 392);
     } else if (state.phase === 'countdown') {
       const seconds = Math.max(0, Math.ceil(countdownMs / 1000));
-      ctx.fillStyle = seconds <= 1 ? '#d7ff3f' : '#f4f6fb';
+      ctx.fillStyle = seconds <= 1 ? '#ffd166' : '#f4f6fb';
       ctx.font = '900 210px Orbitron, Inter, sans-serif';
       ctx.fillText(seconds > 0 ? String(seconds) : 'GO!', JUMBO_WIDTH / 2, 270);
       ctx.fillStyle = 'rgba(255,255,255,0.55)';
@@ -744,7 +793,7 @@ class Jumbotron {
           const config = CARS.find((item) => item.id === car.id);
           if (!config) return;
           const y = 206 + index * 92;
-          ctx.fillStyle = index === 0 ? 'rgba(215,255,63,0.12)' : 'rgba(255,255,255,0.05)';
+          ctx.fillStyle = index === 0 ? 'rgba(255,209,102,0.12)' : 'rgba(255,255,255,0.05)';
           ctx.beginPath();
           ctx.roundRect(120, y - 42, 784, 72, 14);
           ctx.fill();
@@ -778,18 +827,23 @@ interface StartLight {
 export class TrackEnvironment {
   readonly jumbotron: Jumbotron;
   private readonly startLights: StartLight[] = [];
+  private readonly keyLight: THREE.DirectionalLight;
+  private readonly flags: THREE.Mesh[] = [];
+  private readonly crowd: CrowdVisual;
+  private readonly crowdMatrix = new THREE.Matrix4();
+  private lastCrowdUpdate = 0;
   private lastJumboUpdate = 0;
 
   constructor(scene: THREE.Scene, anisotropy: number) {
     addSky(scene);
-    addLights(scene);
+    this.keyLight = addLights(scene);
     addGround(scene);
     addTrack(scene, anisotropy);
     addBarriers(scene);
     addSigns(scene, anisotropy);
-    addGrandstand(scene, anisotropy);
+    this.crowd = addGrandstand(scene, anisotropy);
     addFloodlights(scene);
-    addFlags(scene);
+    this.flags = addFlags(scene);
     addTrees(scene);
     addPitGarages(scene);
 
@@ -813,9 +867,9 @@ export class TrackEnvironment {
 
     // Subtle start line floor glow.
     const glowMaterial = new THREE.MeshBasicMaterial({
-      color: 0xd7ff3f,
+      color: 0xffe2a8,
       transparent: true,
-      opacity: 0.16,
+      opacity: 0.09,
       blending: THREE.AdditiveBlending,
       depthWrite: false,
       side: THREE.DoubleSide,
@@ -824,6 +878,21 @@ export class TrackEnvironment {
     glow.rotation.x = -Math.PI / 2;
     glow.position.set(start.x, 0.078, start.z);
     scene.add(glow);
+  }
+
+  setShadows(enabled: boolean, mapSize = 1024): void {
+    if (this.keyLight.castShadow === enabled && (!enabled || this.keyLight.shadow.mapSize.x === mapSize)) {
+      return;
+    }
+    this.keyLight.castShadow = enabled;
+    if (enabled) {
+      if (this.keyLight.shadow.mapSize.x !== mapSize) {
+        this.keyLight.shadow.mapSize.set(mapSize, mapSize);
+        this.keyLight.shadow.map?.dispose();
+        this.keyLight.shadow.map = null;
+      }
+      this.keyLight.shadow.needsUpdate = true;
+    }
   }
 
   update(state: RoomState, countdownMs: number, now: number): void {
@@ -847,7 +916,26 @@ export class TrackEnvironment {
       }
     }
 
-    if (now - this.lastJumboUpdate > 500) {
+    for (let i = 0; i < this.flags.length; i += 1) {
+      const flag = this.flags[i];
+      const phase = (flag.userData.phase as number) || 0;
+      flag.rotation.y = Math.sin(now * 0.0011 + phase) * 0.2;
+      flag.rotation.z = Math.sin(now * 0.0017 + phase) * 0.06;
+    }
+
+    // A subtle crowd wave at 16 Hz. 400 matrix copies at this rate is much
+    // cheaper than a per-frame CPU animation and keeps the stadium alive.
+    if (now - this.lastCrowdUpdate > 62) {
+      this.lastCrowdUpdate = now;
+      for (let i = 0; i < this.crowd.base.length; i += 1) {
+        this.crowdMatrix.copy(this.crowd.base[i]);
+        this.crowdMatrix.elements[13] += Math.sin(now * 0.0022 + this.crowd.phases[i]) * 0.045;
+        this.crowd.mesh.setMatrixAt(i, this.crowdMatrix);
+      }
+      this.crowd.mesh.instanceMatrix.needsUpdate = true;
+    }
+
+    if (now - this.lastJumboUpdate > 1000) {
       this.lastJumboUpdate = now;
       this.jumbotron.update(state, countdownMs);
     }

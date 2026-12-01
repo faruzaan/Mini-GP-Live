@@ -2,6 +2,7 @@ import { io, type Socket } from 'socket.io-client';
 import { RACE, type HostAttachResult, type RoomState } from '../shared/protocol';
 import './host.css';
 import { HostAudio } from './audio';
+import { QUALITY_LABEL, storeQuality, type QualityMode } from './quality';
 import { RaceScene } from './scene';
 import { HostUI } from './ui';
 
@@ -65,6 +66,7 @@ let currentRoomCode = '';
 let publicUrlOverride = '';
 let lastPhase: RoomState['phase'] | null = null;
 let attaching = false;
+let previousTurbo = new Set<string>();
 
 const ui = new HostUI({
   onStart: () => startRace(),
@@ -87,7 +89,14 @@ const ui = new HostUI({
   onCountdownLabel: (label) => {
     audio.countdown(label);
   },
+  onQuality: (mode: QualityMode) => {
+    scene.setQuality(mode);
+    storeQuality(mode);
+    ui.showToast(`Kualitas: ${QUALITY_LABEL[mode]}`, 1400);
+  },
 });
+
+ui.setQuality(scene.getQuality());
 
 function joinUrlFor(roomCode: string): string {
   const base = (publicUrlOverride || window.location.origin).replace(/\/+$/, '');
@@ -166,12 +175,29 @@ function applyState(state: RoomState, initial = false): void {
   ui.applyState(state);
   scene.setState(state);
 
+  if (state.phase === 'racing' && previousPhase !== 'racing') {
+    audio.startRace();
+    previousTurbo = new Set();
+  }
   if (state.phase === 'finished' && previousPhase !== 'finished') {
     audio.finish();
   }
   if (state.phase === 'lobby' && previousPhase && previousPhase !== 'lobby') {
+    audio.stopRace();
+    previousTurbo = new Set();
     ui.selectCamera('auto');
   }
+
+  if (state.phase === 'racing') {
+    for (const car of state.cars) {
+      if (car.turboRemaining > 0 && !previousTurbo.has(car.id)) {
+        audio.turbo();
+      }
+      if (car.turboRemaining > 0) previousTurbo.add(car.id);
+      else previousTurbo.delete(car.id);
+    }
+  }
+
   if (initial && state.phase === 'countdown') {
     ui.showToast('Balapan sedang berlangsung.', 2000);
   }
@@ -234,6 +260,12 @@ window.setInterval(() => {
   ui.tick();
 }, 100);
 
+window.setInterval(() => {
+  if (!currentState || currentState.phase !== 'racing') return;
+  const leader = [...currentState.cars].sort((a, b) => a.rank - b.rank)[0];
+  if (leader) audio.updateRace(leader.speed, leader.turboRemaining > 0);
+}, 200);
+
 ui.setWaiting(true);
 ui.setConnected(socket.connected);
 ui.setSoundEnabled(audio.enabled);
@@ -241,6 +273,20 @@ ui.setSoundEnabled(audio.enabled);
 const hostParams = new URLSearchParams(window.location.search);
 if (hostParams.get('broadcast') === '1') {
   document.body.classList.add('controls-hidden');
+}
+
+const perfHud = document.getElementById('perf-hud');
+if (hostParams.get('perf') === '1' && perfHud) {
+  perfHud.hidden = false;
+  window.setInterval(() => {
+    const stats = scene.getPerfStats();
+    perfHud.textContent = [
+      `FPS ${stats.fps.toFixed(0)}  ${stats.frameMs.toFixed(1)} ms`,
+      `CALLS ${stats.calls}  TRI ${(stats.triangles / 1000).toFixed(0)}k`,
+      `RENDER ${stats.width}x${stats.height}  SCALE ${stats.scale.toFixed(2)}`,
+      `QUALITY ${stats.quality.toUpperCase()}  SHADOW ${stats.shadows ? 'ON' : 'OFF'}`,
+    ].join('\n');
+  }, 500);
 }
 
 void loadConfig();

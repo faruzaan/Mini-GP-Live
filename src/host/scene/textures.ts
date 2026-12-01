@@ -35,13 +35,13 @@ function mulberry32(seed: number): () => number {
 export function createAsphaltTexture(anisotropy = 1): THREE.CanvasTexture {
   const { canvas, ctx } = canvas2d(512, 512);
   const rand = mulberry32(42);
-  ctx.fillStyle = '#363c46';
+  ctx.fillStyle = '#5d636d';
   ctx.fillRect(0, 0, 512, 512);
   for (let i = 0; i < 26000; i += 1) {
     const x = rand() * 512;
     const y = rand() * 512;
     const size = rand() < 0.92 ? 1 : 2;
-    const shade = 52 + Math.floor(rand() * 46);
+    const shade = 76 + Math.floor(rand() * 54);
     ctx.fillStyle = `rgba(${shade},${shade + 3},${shade + 8},${0.35 + rand() * 0.5})`;
     ctx.fillRect(x, y, size, size);
   }
@@ -135,7 +135,7 @@ export function createBannerTexture(anisotropy = 1): THREE.CanvasTexture {
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 2048, 320);
 
-  ctx.fillStyle = '#d7ff3f';
+  ctx.fillStyle = '#ffd166';
   ctx.fillRect(0, 0, 2048, 7);
   ctx.fillRect(0, 313, 2048, 7);
 
@@ -146,7 +146,7 @@ export function createBannerTexture(anisotropy = 1): THREE.CanvasTexture {
   ctx.fillText('START  •  FINISH', 1024, 152);
 
   ctx.font = '700 42px Orbitron, Inter, sans-serif';
-  ctx.fillStyle = '#d7ff3f';
+  ctx.fillStyle = '#ffd166';
   ctx.fillText('MINI GP LIVE', 1024, 248);
 
   // checkered flags at the edges
@@ -162,10 +162,65 @@ export function createBannerTexture(anisotropy = 1): THREE.CanvasTexture {
   return finishTexture(canvas, anisotropy);
 }
 
+export function createAdWallTexture(anisotropy = 1): THREE.CanvasTexture {
+  // Abstract LED/advertising panels. Deliberately wordless: the same wall is
+  // seen from both sides, and mirrored type would look wrong. Separate readable
+  // sponsor boards are used where orientation is controlled.
+  const { canvas, ctx } = canvas2d(2048, 192);
+  ctx.fillStyle = '#08101a';
+  ctx.fillRect(0, 0, 2048, 192);
+  const palettes = [
+    ['#e8edf5', '#c72c36', '#f2c84a'],
+    ['#1b2a3d', '#e8edf5', '#4d91ff'],
+    ['#c72c36', '#f2c84a', '#e8edf5'],
+    ['#f2c84a', '#0d1520', '#e8edf5'],
+  ];
+  const width = 256;
+  for (let i = 0; i < 8; i += 1) {
+    const x = i * width;
+    const colors = palettes[i % palettes.length];
+    ctx.fillStyle = colors[0];
+    ctx.fillRect(x, 14, width, 164);
+    ctx.fillStyle = colors[1];
+    ctx.beginPath();
+    ctx.moveTo(x + 14, 14);
+    ctx.lineTo(x + 82, 14);
+    ctx.lineTo(x + 36, 178);
+    ctx.lineTo(x + 14, 178);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = colors[2];
+    ctx.fillRect(x + width - 72, 14, 48, 164);
+    ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+    ctx.lineWidth = 3;
+    for (let line = 0; line < 3; line += 1) {
+      ctx.beginPath();
+      ctx.moveTo(x + 96 + line * 26, 14);
+      ctx.lineTo(x + 130 + line * 26, 178);
+      ctx.stroke();
+    }
+    ctx.beginPath();
+    ctx.arc(x + width / 2 + 8, 96, 28, 0, Math.PI * 2);
+    ctx.fillStyle = 'rgba(8,16,26,0.82)';
+    ctx.fill();
+    ctx.strokeStyle = colors[2];
+    ctx.lineWidth = 5;
+    ctx.stroke();
+  }
+  ctx.fillStyle = 'rgba(255,255,255,0.7)';
+  ctx.fillRect(0, 0, 2048, 5);
+  ctx.fillStyle = 'rgba(0,0,0,0.3)';
+  ctx.fillRect(0, 181, 2048, 11);
+  const texture = finishTexture(canvas, anisotropy);
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.ClampToEdgeWrapping;
+  return texture;
+}
+
 export function createSignTexture(
   text: string,
   sub: string,
-  color = '#d7ff3f',
+  color = '#ffd166',
   anisotropy = 1,
 ): THREE.CanvasTexture {
   const { canvas, ctx } = canvas2d(512, 224);
@@ -193,6 +248,17 @@ export function createUnderglowTexture(color: string, anisotropy = 1): THREE.Can
   gradient.addColorStop(0, 'rgba(255,255,255,0.85)');
   gradient.addColorStop(0.2, color);
   gradient.addColorStop(0.6, `${color}55`);
+  gradient.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, 128, 128);
+  return finishTexture(canvas, anisotropy);
+}
+
+export function createSmokeTexture(anisotropy = 1): THREE.CanvasTexture {
+  const { canvas, ctx } = canvas2d(128, 128);
+  const gradient = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+  gradient.addColorStop(0, 'rgba(255,255,255,0.65)');
+  gradient.addColorStop(0.45, 'rgba(210,216,226,0.24)');
   gradient.addColorStop(1, 'rgba(0,0,0,0)');
   ctx.fillStyle = gradient;
   ctx.fillRect(0, 0, 128, 128);

@@ -8,14 +8,14 @@
 
 :root {
   --bg: #04060c;
-  --panel: rgba(9, 14, 26, 0.74);
+  --panel: rgba(8, 13, 24, 0.9);
   --panel-solid: #0a0f1c;
   --line: rgba(255, 255, 255, 0.11);
   --line-strong: rgba(255, 255, 255, 0.2);
   --text: #f2f5ff;
   --muted: #8b95ad;
   --muted-2: #606b83;
-  --accent: #d7ff3f;
+  --accent: #ffd166;
   --accent-2: #63e6ff;
   --danger: #ff4b55;
   --radius: 20px;
@@ -25,6 +25,14 @@
 
 * {
   box-sizing: border-box;
+}
+
+/* The host UI sits on top of a live WebGL canvas. Blurred glass over an
+   animated canvas is disproportionately expensive on integrated GPUs, so the
+   production host uses solid translucent panels instead. */
+#app * {
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
 }
 
 html,
@@ -119,8 +127,8 @@ button {
   font-size: clamp(12px, 1.2vw, 16px);
   letter-spacing: 0.04em;
   color: #0b1005;
-  background: linear-gradient(145deg, var(--accent), #a9d400 60%, #6f8d00);
-  box-shadow: 0 0 30px rgba(215, 255, 63, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
+  background: linear-gradient(145deg, var(--accent), #e7ad2f 60%, #8e6200);
+  box-shadow: 0 0 30px rgba(255, 209, 102, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.5);
 }
 
 .brand-copy h1 {
@@ -221,6 +229,7 @@ button {
   background:
     linear-gradient(160deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.012)),
     var(--panel);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
   border: 1px solid var(--line);
   box-shadow:
     0 30px 80px rgba(0, 0, 0, 0.55),
@@ -314,7 +323,7 @@ button {
   height: 1px;
   top: 12%;
   background: linear-gradient(90deg, transparent, var(--accent), transparent);
-  box-shadow: 0 0 14px rgba(215, 255, 63, 0.85);
+  box-shadow: 0 0 14px rgba(255, 209, 102, 0.85);
   opacity: 0.85;
   animation: scan 3.4s ease-in-out infinite;
   pointer-events: none;
@@ -400,7 +409,7 @@ button {
   gap: 12px;
   padding: 15px 18px 15px 20px;
   border-radius: 15px;
-  background: linear-gradient(135deg, var(--accent), #b6dd19);
+  background: linear-gradient(135deg, var(--accent), #e7ad2f);
   color: #101503;
   font-weight: 800;
   font-size: 13px;
@@ -492,8 +501,8 @@ kbd {
   padding: 13px;
   border-radius: 16px;
   background:
-    linear-gradient(150deg, color-mix(in srgb, var(--car) 20%, transparent), transparent 55%),
-    rgba(9, 14, 26, 0.76);
+    linear-gradient(150deg, color-mix(in srgb, var(--car) 18%, transparent), transparent 55%),
+    rgba(8, 13, 24, 0.92);
   border: 1px solid color-mix(in srgb, var(--car) 28%, rgba(255, 255, 255, 0.08));
   backdrop-filter: blur(18px);
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 14px 35px rgba(0, 0, 0, 0.28);
@@ -607,7 +616,19 @@ kbd {
   width: clamp(260px, 21vw, 330px);
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 8px;
+}
+
+.race-left::before {
+  content: 'LIVE TIMING';
+  display: block;
+  padding-left: 3px;
+  font-family: var(--display);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: var(--accent);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.8);
 }
 
 .lap-pill {
@@ -743,6 +764,47 @@ kbd {
   pointer-events: none;
 }
 
+.broadcast-banner {
+  position: absolute;
+  left: 50%;
+  bottom: 78px;
+  z-index: 35;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px;
+  border-left: 3px solid var(--accent);
+  border-radius: 2px 8px 8px 2px;
+  background: rgba(5, 9, 16, 0.94);
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.45);
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 8px);
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.broadcast-banner.show {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+
+.broadcast-kicker {
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+  color: var(--accent);
+  font-family: var(--display);
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.2em;
+}
+
+.broadcast-banner strong {
+  color: var(--text);
+  font-family: var(--display);
+  font-size: 13px;
+  letter-spacing: 0.08em;
+}
+
 .race-status {
   padding: 8px 14px;
   border-radius: 999px;
@@ -764,8 +826,8 @@ kbd {
   line-height: 0.8;
   color: #fff;
   text-shadow:
-    0 0 40px rgba(215, 255, 63, 0.4),
-    0 0 120px rgba(215, 255, 63, 0.18),
+    0 0 40px rgba(255, 209, 102, 0.4),
+    0 0 120px rgba(255, 209, 102, 0.18),
     0 20px 50px rgba(0, 0, 0, 0.6);
   animation: count-pop 0.9s cubic-bezier(0.2, 0.9, 0.2, 1) both;
   letter-spacing: -0.05em;
@@ -1129,7 +1191,7 @@ body.controls-hidden .admin-bar {
 }
 
 .admin-bar button.active {
-  background: rgba(215, 255, 63, 0.14);
+  background: rgba(255, 209, 102, 0.14);
   color: var(--accent);
 }
 
@@ -1138,6 +1200,21 @@ body.controls-hidden .admin-bar {
   height: 17px;
   background: var(--line);
   margin: 0 3px;
+}
+
+.perf-hud {
+  position: absolute;
+  left: 14px;
+  bottom: 14px;
+  z-index: 45;
+  padding: 7px 9px;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  border-radius: 6px;
+  background: rgba(4, 8, 16, 0.9);
+  color: #9fe8b5;
+  font: 9px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre;
+  pointer-events: none;
 }
 
 .toast {

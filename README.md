@@ -26,13 +26,14 @@ Shortcut host:
 | --- | --- |
 | `S` | Mulai balapan |
 | `R` | Reset ke lobby |
-| `0` / `1` / `2` / `3` | Kamera auto / chase / wide / finish |
+| `0` / `1` / `2` / `3` | Kamera director / chase / wide / finish |
 | `F` | Fullscreen |
 | `H` | Sembunyikan/tampilkan bar kontrol |
 | `Q` | Perbesar QR fullscreen (klik QR juga bisa) |
 
 Tambahkan `?broadcast=1` pada URL host untuk menyembunyikan bar kontrol
-otomatis saat layar dipakai sebagai browser source OBS.
+otomatis saat layar dipakai sebagai browser source OBS. Tambahkan `?perf=1`
+untuk overlay FPS, frame time, draw call, dan resolusi render.
 
 ## Fitur
 
@@ -51,7 +52,15 @@ otomatis saat layar dipakai sebagai browser source OBS.
 - **Mobile-friendly**: tombol boost besar, getar, wake lock layar, sound toggle.
 - **Sirkuit prosedural**: jalan, curb, grandstand, jumbotron, crowd, dan mobil
   dibuat dari primitif Three.js. Tidak ada aset model eksternal.
-- **Mode OBS**: `?broadcast=1`.
+- **Director broadcast**: cut otomatis antar kamera trackside/chase/wide,
+  kamera start, kamera finis, dan kamera manual.
+- **Hidup**: smoke ban saat start, percikan turbo, bendera berkibar, crowd
+  bergelombang, papan iklan LED, lower-third FINAL LAP / PHOTO FINISH.
+- **Audio**: mesin yang mengikuti kecepatan, kerumunan, turbo whoosh, countdown,
+  dan fanfare finis. Di-unlock oleh klik Start (aturan autoplay browser).
+- **Quality mode** Auto/High/Low + adaptive resolution; bisa diganti di bar
+  admin. `Auto` disarankan untuk laptop iGPU.
+- **Mode OBS**: `?broadcast=1`; overlay performa `?perf=1`.
 
 ## Arsitektur
 
@@ -63,7 +72,8 @@ HP penonton (/play) ── tap ter-batch ──▶ Node + Socket.IO
                                Layar host (/) — Three.js
 ```
 
-- `src/host/` — scene Three.js, kamera, HUD, QR, audio, confetti.
+- `src/host/` — scene Three.js, kamera director, HUD, QR, audio, partikel.
+- `src/host/quality.ts` — profil quality Auto/High/Low.
 - `src/player/` — halaman HP tanpa Three.js.
 - `src/shared/` — config mobil, konfigurasi race, geometri sirkuit, tipe pesan.
 - `server/` — room manager, race engine, Express + Socket.IO.
@@ -111,6 +121,26 @@ membuat room baru, 100 player, memulai race, lalu setiap player mengirim tap
 
 Jika Chromium tidak ada di `/usr/bin/google-chrome`, set `CHROME_PATH`.
 
+## Performa & quality
+
+Host adalah bagian terberat karena merender Three.js. Versi ini dioptimalkan
+untuk laptop iGPU:
+
+- **Auto** (default): target internal ±1,45 juta piksel (sekitar 1605×903 pada
+  layar 1080p), tanpa shadow real-time, dan resolusi diturunkan otomatis bila
+  frame time memburuk.
+- **High**: native 1080p + shadow map 1536 untuk laptop dengan GPU lebih kuat.
+- **Low**: ±900 ribu piksel internal dan tanpa shadow.
+- Backdrop blur besar di panel host dihapus; diganti panel opaque.
+- Draw call mobil turun drastis dengan menggabungkan body dan memakai satu
+  `InstancedMesh` untuk 24 roda. Draw call scene berkisar ±100–135 saat race
+  (sebelumnya >360).
+- Jumbotron memakai tekstur 512×256 dan update maksimal 1×/detik.
+- Lobby dibatasi 30 fps pada Auto/Low; render berhenti saat tab tidak aktif.
+
+Gunakan `?perf=1` untuk melihat angka aktual di laptop host, lalu pilih High
+hanya jika FPS masih nyaman. Tombol quality ada di bar admin.
+
 ## Konfigurasi
 
 - **Mobil / branding default**
@@ -120,6 +150,8 @@ Jika Chromium tidak ada di `/usr/bin/google-chrome`, set `CHROME_PATH`.
 - **Sirkuit**
   `src/shared/track.ts` — control point Catmull-Rom, lebar trek, lane, dan
   faktor kecepatan tikungan.
+- **Quality / performa**
+  `src/host/quality.ts` — budget piksel, shadow, dan FPS lobby tiap mode.
 - **Environment server** (lihat `.env.example`):
 
 | Variabel | Default | Keterangan |
@@ -202,6 +234,9 @@ Untuk produksi, letakkan di belakang reverse proxy TLS seperti Nginx/Caddy.
 - Setelah race selesai, pemain tetap di mobilnya; host bisa langsung reset.
 - Batas tap server adalah 9 tap/detik per pemain dan energi mobil dibatasi,
   sehingga spam tidak membuat satu mobil melaju tanpa batas.
+- Audio host dimulai setelah klik Start (kebijakan autoplay browser). Tombol
+  SOUND ON/OFF ada di bar admin dan di footer HP.
+- Tekan `Q` untuk QR fullscreen saat penonton kesulitan scan dari jauh.
 - Tidak ada taruhan, akun, chat, atau pembayaran. Semua interaksi hanya boost.
 
 ## Lisensi
