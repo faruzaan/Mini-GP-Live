@@ -29,6 +29,7 @@ Shortcut host:
 | `0` / `1` / `2` / `3` | Kamera auto / chase / wide / finish |
 | `F` | Fullscreen |
 | `H` | Sembunyikan/tampilkan bar kontrol |
+| `Q` | Perbesar QR fullscreen (klik QR juga bisa) |
 
 Tambahkan `?broadcast=1` pada URL host untuk menyembunyikan bar kontrol
 otomatis saat layar dipakai sebagai browser source OBS.

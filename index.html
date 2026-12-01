@@ -35,8 +35,8 @@
             </div>
             <div class="room-code">KODE <strong id="room-code">----</strong></div>
           </div>
-          <div class="qr-shell">
-            <canvas id="qr" width="360" height="360"></canvas>
+          <div id="qr-shell" class="qr-shell" role="button" tabindex="0" aria-label="Perbesar QR" title="Klik atau tekan Q untuk memperbesar QR">
+            <img id="qr" width="512" height="512" decoding="async" alt="QR untuk bergabung" />
             <div class="qr-scanline"></div>
             <div class="qr-corner tl"></div>
             <div class="qr-corner tr"></div>
@@ -121,6 +121,18 @@
       <div id="toast" class="toast"></div>
       <div id="conn-banner" class="conn-banner" hidden>Menghubungkan ulang ke server…</div>
       <div id="reloading-note" class="reloading-note" hidden>Menyiapkan room…</div>
+
+      <div id="qr-modal" class="qr-modal" hidden>
+        <button id="qr-modal-close" class="qr-modal-close" type="button" aria-label="Tutup QR">TUTUP ✕</button>
+        <div class="qr-modal-card">
+          <span class="eyebrow">SCAN UNTUK BERGABUNG</span>
+          <div class="qr-modal-shell">
+            <img id="qr-large" width="512" height="512" decoding="async" alt="QR besar untuk bergabung" />
+          </div>
+          <div class="qr-modal-code">ROOM <strong id="qr-modal-code">----</strong></div>
+          <p>Buka kamera HP, scan QR, lalu pilih mobil. Tekan <kbd>Q</kbd> / <kbd>Esc</kbd> untuk menutup.</p>
+        </div>
+      </div>
     </div>
     <script type="module" src="/src/host/main.ts"></script>
   </body>

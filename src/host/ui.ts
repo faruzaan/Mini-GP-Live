@@ -138,7 +138,12 @@ export class HostUI {
   private readonly topRoom = el<HTMLElement>('top-room');
 
   private readonly joinUrl = el<HTMLElement>('join-url');
-  private readonly qrCanvas = el<HTMLCanvasElement>('qr');
+  private readonly qrImage = el<HTMLImageElement>('qr');
+  private readonly qrShell = el<HTMLElement>('qr-shell');
+  private readonly qrModal = el<HTMLElement>('qr-modal');
+  private readonly qrLarge = el<HTMLImageElement>('qr-large');
+  private readonly qrModalClose = el<HTMLButtonElement>('qr-modal-close');
+  private readonly qrModalCode = el<HTMLElement>('qr-modal-code');
   private readonly playerCount = el<HTMLElement>('player-count');
   private readonly hudPlayers = el<HTMLElement>('hud-players');
   private readonly lobby = el<HTMLElement>('lobby');
@@ -213,6 +218,21 @@ export class HostUI {
     });
     this.btnFullscreen.addEventListener('click', () => callbacks.onFullscreen());
     this.btnHide.addEventListener('click', () => this.toggleControls());
+
+    this.qrShell.addEventListener('click', () => this.openQrModal());
+    this.qrShell.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        this.openQrModal();
+      }
+    });
+    this.qrModalClose.addEventListener('click', () => this.closeQrModal());
+    this.qrModal.addEventListener('click', (event) => {
+      if (event.target === this.qrModal) this.closeQrModal();
+    });
+    document.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') this.closeQrModal();
+    });
 
     this.cameraButtons = [
       [el<HTMLButtonElement>('cam-auto'), 'auto'],
@@ -292,12 +312,16 @@ export class HostUI {
     if (joinUrl === this.lastJoinUrl) return;
     this.lastJoinUrl = joinUrl;
     try {
-      await QRCode.toCanvas(this.qrCanvas, joinUrl, {
-        width: 360,
-        margin: 1,
+      const dataUrl = await QRCode.toDataURL(joinUrl, {
+        width: 512,
+        margin: 3,
         errorCorrectionLevel: 'M',
         color: { dark: '#071018', light: '#eef2f6' },
       });
+      this.qrImage.src = dataUrl;
+      this.qrImage.alt = `QR untuk bergabung ke room ${roomCode}`;
+      this.qrLarge.src = dataUrl;
+      this.qrModalCode.textContent = roomCode;
     } catch {
       this.showToast('QR gagal dibuat. Gunakan link di bawah.');
     }
@@ -329,6 +353,7 @@ export class HostUI {
     } else {
       this.lobby.hidden = true;
       this.raceHud.hidden = false;
+      this.qrModal.hidden = true;
     }
 
     this.playerCount.textContent = String(state.players);
@@ -539,6 +564,20 @@ export class HostUI {
     }
     this.finish.hidden = false;
     this.confetti.start(6500);
+  }
+
+  openQrModal(): void {
+    if (!this.qrImage.src) return;
+    this.qrModal.hidden = false;
+  }
+
+  closeQrModal(): void {
+    this.qrModal.hidden = true;
+  }
+
+  toggleQrModal(): void {
+    if (this.qrModal.hidden) this.openQrModal();
+    else this.closeQrModal();
   }
 
   selectCamera(mode: CameraMode): void {

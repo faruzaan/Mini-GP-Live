@@ -221,6 +221,9 @@ document.addEventListener('keydown', (event) => {
   } else if (key === 'h') {
     event.preventDefault();
     ui.toggleControls();
+  } else if (key === 'q') {
+    event.preventDefault();
+    ui.toggleQrModal();
   } else if (key === '0' || key === '1' || key === '2' || key === '3') {
     const modes = ['auto', 'chase', 'wide', 'finish'] as const;
     ui.selectCamera(modes[Number(key)]);
