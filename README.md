@@ -37,8 +37,10 @@ untuk overlay FPS, frame time, draw call, dan resolusi render.
 
 ## Fitur
 
-- **Server-authoritative**: simulasi 30 Hz di server, snapshot 20 Hz ke host dan
-  5 Hz ke HP. Hasil balapan tidak bisa dimanipulasi dari browser.
+- **Server-authoritative**: simulasi 30 Hz di server, snapshot 30 Hz ke host dan
+  5 Hz ke HP. Hasil balapan tidak bisa dimanipulasi dari browser. Host memakai
+  snapshot interpolation ±120 ms agar gerakan mobil tetap halus saat jaringan
+  atau frame rate sedikit tidak rata.
 - **Ringan untuk penonton**: halaman `/play` tidak memuat Three.js, hanya UI
   dan Socket.IO (±20 KB gzip + CSS).
 - **QR + room code**: penonton bisa join dari kamera HP tanpa install.
@@ -67,13 +69,14 @@ untuk overlay FPS, frame time, draw call, dan resolusi render.
 ```text
 HP penonton (/play) ── tap ter-batch ──▶ Node + Socket.IO
                                           │  simulasi 30 Hz (server)
-                                          │  snapshot 20 Hz / 5 Hz
+                                          │  snapshot 30 Hz / 5 Hz
                                           ▼
                                Layar host (/) — Three.js
 ```
 
 - `src/host/` — scene Three.js, kamera director, HUD, QR, audio, partikel.
 - `src/host/quality.ts` — profil quality Auto/High/Low.
+- `src/host/scene/interpolation.ts` — buffer snapshot + interpolasi gerakan mobil.
 - `src/player/` — halaman HP tanpa Three.js.
 - `src/shared/` — config mobil, konfigurasi race, geometri sirkuit, tipe pesan.
 - `server/` — room manager, race engine, Express + Socket.IO.
@@ -139,7 +142,9 @@ untuk laptop iGPU:
 - Lobby dibatasi 30 fps pada Auto/Low; render berhenti saat tab tidak aktif.
 
 Gunakan `?perf=1` untuk melihat angka aktual di laptop host, lalu pilih High
-hanya jika FPS masih nyaman. Tombol quality ada di bar admin.
+hanya jika FPS masih nyaman. Baris `SNAP/BUF/EXT` menunjukkan interval snapshot,
+kedalaman buffer interpolasi, dan apakah host sedang mengekstrapolasi karena
+snapshot terlambat. Tombol quality ada di bar admin.
 
 ## Konfigurasi
 

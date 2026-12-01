@@ -285,6 +285,7 @@ if (hostParams.get('perf') === '1' && perfHud) {
       `CALLS ${stats.calls}  TRI ${(stats.triangles / 1000).toFixed(0)}k`,
       `RENDER ${stats.width}x${stats.height}  SCALE ${stats.scale.toFixed(2)}`,
       `QUALITY ${stats.quality.toUpperCase()}  SHADOW ${stats.shadows ? 'ON' : 'OFF'}`,
+      `SNAP ${stats.snapshotGapMs.toFixed(0)}ms  BUF ${stats.bufferDepthMs.toFixed(0)}ms  EXT ${stats.extrapolated ? 'YES' : 'no'}`,
     ].join('\n');
   }, 500);
 }

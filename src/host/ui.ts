@@ -386,7 +386,6 @@ export class HostUI {
     this.updateSupporters(state);
     this.updateStandings(state.cars);
     this.updateHud(state);
-    this.updateMinimap(state);
     this.startBtn.disabled = state.phase === 'countdown' || state.phase === 'racing';
     this.btnStart.disabled = state.phase === 'countdown' || state.phase === 'racing';
 

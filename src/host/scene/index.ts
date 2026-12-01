@@ -14,6 +14,7 @@ import {
   createWheelMaterial,
 } from './car';
 import { TrackEnvironment } from './environment';
+import { SnapshotBuffer, type InterpolatedCar, type InterpolationSample } from './interpolation';
 import { ParticleField } from './particles';
 import { createGlowTexture, createSmokeTexture } from './textures';
 import {
@@ -34,6 +35,9 @@ export interface PerfStats {
   scale: number;
   quality: QualityMode;
   shadows: boolean;
+  bufferDepthMs: number;
+  snapshotGapMs: number;
+  extrapolated: boolean;
 }
 
 function normalizeAngle(angle: number): number {
@@ -301,6 +305,9 @@ export class RaceScene {
   private readonly director: CameraDirector;
   private readonly cars = new Map<CarId, CarVisual>();
   private readonly displayProgress = new Map<CarId, number>();
+  private readonly snapshotBuffer = new SnapshotBuffer(120);
+  private readonly frameCars = new Map<CarId, InterpolatedCar>();
+  private lastInterpolation: InterpolationSample | null = null;
   private wheelMesh!: THREE.InstancedMesh;
   private readonly wheelMatrix = new THREE.Matrix4();
   private readonly wheelPosition = new THREE.Vector3();
@@ -363,6 +370,7 @@ export class RaceScene {
       visual.root.rotation.y = sample.heading;
       this.scene.add(visual.root);
     });
+    this.syncFrameFromState(this.state);
 
     this.wheelMesh = new THREE.InstancedMesh(
       createWheelGeometry(),
@@ -409,6 +417,7 @@ export class RaceScene {
       (window as unknown as { __miniRaceFreeze?: () => void }).__miniRaceFreeze = () => {
         this.running = false;
         this.renderer.setAnimationLoop(null);
+        this.syncFrameFromState(this.state);
         this.updateCars(0.016, this.clock.elapsedTime);
         this.director.update(this.state, 0, this.displayProgress, 1, this.clock.elapsedTime);
         const countdownMs = this.state.countdownEndsAt
@@ -420,6 +429,8 @@ export class RaceScene {
       (window as unknown as { __miniRaceResume?: () => void }).__miniRaceResume = () => {
         if (this.running) return;
         this.running = true;
+        this.snapshotBuffer.clear();
+        this.syncFrameFromState(this.state);
         this.director.reset();
         this.clock.start();
         this.renderer.setAnimationLoop(this.animate);
@@ -427,7 +438,7 @@ export class RaceScene {
       (window as unknown as { __miniRaceSnap?: () => void }).__miniRaceSnap = () => {
         this.running = false;
         this.renderer.setAnimationLoop(null);
-        for (const car of this.state.cars) this.displayProgress.set(car.id, car.progress);
+        this.syncFrameFromState(this.state);
         this.updateCars(0.1, this.clock.elapsedTime);
         const leader = [...this.state.cars].sort((a, b) => a.rank - b.rank)[0];
         const leaderProgress = leader ? this.displayProgress.get(leader.id) ?? 0 : 0;
@@ -442,7 +453,7 @@ export class RaceScene {
       (window as unknown as { __miniRaceShot?: (elapsed: number) => void }).__miniRaceShot = (elapsed: number) => {
         this.running = false;
         this.renderer.setAnimationLoop(null);
-        for (const car of this.state.cars) this.displayProgress.set(car.id, car.progress);
+        this.syncFrameFromState(this.state);
         this.updateCars(0.1, elapsed);
         const leader = [...this.state.cars].sort((a, b) => a.rank - b.rank)[0];
         const leaderProgress = leader ? this.displayProgress.get(leader.id) ?? 0 : 0;
@@ -456,7 +467,7 @@ export class RaceScene {
       (window as unknown as { __miniRaceDirectorSim?: (end: number) => void }).__miniRaceDirectorSim = (end: number) => {
         this.running = false;
         this.renderer.setAnimationLoop(null);
-        for (const car of this.state.cars) this.displayProgress.set(car.id, car.progress);
+        this.syncFrameFromState(this.state);
         this.updateCars(0.1, end);
         const leader = [...this.state.cars].sort((a, b) => a.rank - b.rank)[0];
         const leaderProgress = leader ? this.displayProgress.get(leader.id) ?? 0 : 0;
@@ -486,18 +497,43 @@ export class RaceScene {
       this.smokeTimer = 0;
       this.sparkTimer = 0;
     }
+
+    const newRace =
+      state.phase === 'lobby'
+      || (state.phase === 'countdown' && previous.phase !== 'countdown');
+    const backwards = state.cars.some(
+      (car) => car.progress + 2 < (this.frameCars.get(car.id)?.progress ?? 0),
+    );
+    if (newRace || backwards) {
+      this.snapshotBuffer.clear();
+      this.syncFrameFromState(state);
+    } else if (!this.snapshotBuffer.hasData && state.phase !== 'lobby') {
+      this.syncFrameFromState(state);
+    }
+
     if (state.phase === 'lobby') {
       this.smoke.clear();
       this.sparks.clear();
-      for (const car of state.cars) this.displayProgress.set(car.id, car.progress);
     } else {
-      for (const car of state.cars) {
-        const current = this.displayProgress.get(car.id) ?? car.progress;
-        if (Math.abs(car.progress - current) > 8) this.displayProgress.set(car.id, car.progress);
-      }
+      this.snapshotBuffer.push(state);
     }
+
     if (previous.phase !== 'lobby' && state.phase === 'lobby') {
       this.director.reset();
+    }
+  }
+
+  private syncFrameFromState(state: RoomState): void {
+    for (const car of state.cars) {
+      this.frameCars.set(car.id, {
+        id: car.id,
+        progress: car.progress,
+        speed: car.speed,
+        energy: car.energy,
+        turboRemaining: car.turboRemaining,
+        finished: car.finished,
+      });
+      this.displayProgress.set(car.id, car.progress);
     }
   }
 
@@ -542,6 +578,9 @@ export class RaceScene {
       scale: this.renderScale,
       quality: this.qualityMode,
       shadows: this.renderer.shadowMap.enabled,
+      bufferDepthMs: this.lastInterpolation?.bufferDepthMs ?? 0,
+      snapshotGapMs: this.lastInterpolation?.snapshotGapMs ?? 0,
+      extrapolated: this.lastInterpolation?.extrapolated ?? false,
     };
   }
 
@@ -564,6 +603,9 @@ export class RaceScene {
       }
     } else if (this.visibilityPaused && this.running) {
       this.visibilityPaused = false;
+      this.snapshotBuffer.clear();
+      this.syncFrameFromState(this.state);
+      this.lastFrameMeasuredAt = 0;
       this.clock.start();
       this.renderer.setAnimationLoop(this.animate);
     }
@@ -596,17 +638,17 @@ export class RaceScene {
     for (const carState of this.state.cars) {
       const visual = this.cars.get(carState.id);
       if (!visual) continue;
+      const frame = this.frameCars.get(carState.id) ?? {
+        id: carState.id,
+        progress: carState.progress,
+        speed: carState.speed,
+        energy: carState.energy,
+        turboRemaining: carState.turboRemaining,
+        finished: carState.finished,
+      };
       const index = CARS.findIndex((car) => car.id === carState.id);
       const lane = LANE_OFFSETS[index] ?? 0;
-      const previous = this.displayProgress.get(carState.id) ?? carState.progress;
-      let display = previous;
-      if (this.state.phase === 'lobby') {
-        display = carState.progress;
-      } else if (Math.abs(carState.progress - previous) > 8) {
-        display = carState.progress;
-      } else {
-        display += (carState.progress - previous) * Math.min(1, dt * 14);
-      }
+      const display = frame.progress;
       this.displayProgress.set(carState.id, display);
 
       const sample = positionFor(display, lane);
@@ -617,16 +659,18 @@ export class RaceScene {
         z: sample.z,
         heading: sample.heading,
         turn,
-        speed: carState.speed,
-        turbo: carState.turboRemaining,
-        energy: carState.energy,
-        finished: carState.finished,
+        speed: frame.speed,
+        turbo: frame.turboRemaining,
+        energy: frame.energy,
+        finished: frame.finished,
       });
 
       // All four wheels of all six cars live in a single InstancedMesh.
       this.yawQuaternion.setFromAxisAngle(this.axisY, sample.heading);
       const steer = THREE.MathUtils.clamp(-turn * 2.2, -0.3, 0.3);
-      const spin = display / 0.33;
+      // Distance-derived spin that stays readable at broadcast speeds instead
+      // of aliasing/strobing when the wheel would turn >1 revolution per frame.
+      const spin = display * 0.55;
       const cos = Math.cos(sample.heading);
       const sin = Math.sin(sample.heading);
       for (let wheel = 0; wheel < wheelOffsets.length; wheel += 1) {
@@ -669,10 +713,11 @@ export class RaceScene {
     if (raceElapsed < 2200 && this.smokeTimer > 0.045) {
       this.smokeTimer = 0;
       for (const car of this.state.cars) {
-        if (car.finished) continue;
+        const frame = this.frameCars.get(car.id);
+        if (!frame || frame.finished) continue;
         const index = CARS.findIndex((item) => item.id === car.id);
         const lane = LANE_OFFSETS[index] ?? 0;
-        const display = this.displayProgress.get(car.id) ?? car.progress;
+        const display = frame.progress;
         const sample = positionFor(display, lane);
         const side = (Math.random() - 0.5) * 0.9;
         this.smoke.spawn(
@@ -690,10 +735,11 @@ export class RaceScene {
     if (this.sparkTimer > 0.055) {
       this.sparkTimer = 0;
       for (const car of this.state.cars) {
-        if (car.turboRemaining <= 0 || car.finished) continue;
+        const frame = this.frameCars.get(car.id);
+        if (!frame || frame.turboRemaining <= 0 || frame.finished) continue;
         const index = CARS.findIndex((item) => item.id === car.id);
         const lane = LANE_OFFSETS[index] ?? 0;
-        const display = this.displayProgress.get(car.id) ?? car.progress;
+        const display = frame.progress;
         const sample = positionFor(display, lane);
         this.sparks.spawn(
           sample.x - sample.tx * 1.25 + sample.nx * (Math.random() - 0.5) * 0.5,
@@ -719,14 +765,27 @@ export class RaceScene {
       return;
     }
 
+    const epochNow = Date.now();
+    const sample = this.snapshotBuffer.sample(epochNow);
+    if (sample) {
+      this.lastInterpolation = sample;
+      for (const car of sample.cars) {
+        this.frameCars.set(car.id, {
+          ...car,
+          progress: Math.max(0, Math.min(this.state.raceDistance, car.progress)),
+        });
+      }
+    }
+
     const dt = Math.min(0.06, this.clock.getDelta());
     const elapsed = this.clock.elapsedTime;
     this.updateCars(dt, elapsed);
-    this.updateParticles(dt, now);
+    this.updateParticles(dt, epochNow);
 
-    const leader = [...this.state.cars].sort((a, b) => a.rank - b.rank)[0];
-    const leaderId = leader?.id;
-    const leaderProgress = leaderId ? this.displayProgress.get(leaderId) ?? 0 : 0;
+    let leaderProgress = 0;
+    for (const car of this.frameCars.values()) {
+      if (car.progress > leaderProgress) leaderProgress = car.progress;
+    }
 
     const countdownMs = this.state.countdownEndsAt
       ? Math.max(0, this.state.countdownEndsAt - (Date.now() + this.serverOffset))

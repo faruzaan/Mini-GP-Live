@@ -31,7 +31,7 @@ export const RACE = {
   finishOverlayDelayMs: 1100,
   resultHoldMs: 4000,
 
-  snapshotHzHost: 20,
+  snapshotHzHost: 30,
   snapshotHzPlayer: 5,
   lobbyHz: 3,
 } as const;
