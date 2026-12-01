@@ -210,7 +210,7 @@ button {
   align-items: flex-end;
   justify-content: space-between;
   gap: clamp(24px, 4vw, 70px);
-  padding: clamp(92px, 11vh, 132px) clamp(24px, 3.4vw, 52px) clamp(42px, 7vh, 80px);
+  padding: clamp(92px, 11vh, 132px) clamp(24px, 3.4vw, 52px) clamp(74px, 8vh, 96px);
 }
 
 .join-card {
@@ -270,7 +270,8 @@ button {
 
 .qr-shell {
   position: relative;
-  width: 100%;
+  width: min(100%, 330px);
+  margin-inline: auto;
   aspect-ratio: 1;
   border-radius: 18px;
   overflow: hidden;
@@ -1079,30 +1080,102 @@ body.controls-hidden .admin-bar {
   display: none !important;
 }
 
+/* Keep two columns on laptops/tablets so the QR card never overflows the
+   viewport vertically. Only stack on genuinely narrow screens, where the
+   lobby becomes scrollable and the QR stays at the top. */
 @media (max-width: 1100px) {
+  .lobby {
+    align-items: flex-end;
+    flex-direction: row;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 84px 22px 74px;
+  }
+  .join-card {
+    width: clamp(240px, 27vw, 300px);
+    padding: 16px;
+  }
+  .join-head { margin-bottom: 10px; }
+  .join-head h2 { font-size: 17px; }
+  .room-code strong { font-size: 19px; }
+  .qr-shell { width: min(100%, 200px); }
+  .join-hint { margin-top: 10px; font-size: 10px; }
+  .join-url,
+  .admin-hint { display: none; }
+  .stat-row { margin: 10px 0; padding: 8px 0; }
+  .btn-primary { padding: 12px 14px; font-size: 12px; }
+  .roster { max-width: none; flex: 1 1 auto; }
+  .section-head { text-align: right; margin-bottom: 10px; }
+  .section-head h2 { font-size: clamp(20px, 2.6vw, 30px); }
+  .section-head p { display: none; }
+  .car-cards { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .car-card { min-height: 90px; padding: 10px; }
+  .car-name { margin-top: 14px; }
+  .car-mini svg { width: 44px; height: 24px; }
+  .race-left, .race-right { width: 230px; }
+}
+
+@media (max-width: 780px) {
   .lobby {
     align-items: stretch;
     flex-direction: column;
-    justify-content: flex-end;
+    justify-content: flex-start;
     gap: 18px;
+    overflow-y: auto;
+    pointer-events: auto;
+    padding: 76px 20px 82px;
   }
   .join-card {
     width: 100%;
-    max-width: 460px;
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 18px;
   }
-  .qr-shell { max-width: 220px; }
-  .roster { max-width: none; }
+  .qr-shell { width: min(100%, 220px); }
+  .join-url,
+  .admin-hint { display: block; }
+  .stat-row { display: grid; margin: 12px 0; padding: 10px 0; }
+  .join-hint { font-size: 10.5px; }
+  .roster { width: 100%; }
   .section-head { text-align: left; }
-  .car-cards { grid-template-columns: repeat(3, 1fr); }
+  .section-head p { display: none; }
+  .car-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+  .car-card { min-height: 96px; }
+  .admin-bar {
+    max-width: calc(100vw - 20px);
+    justify-content: center;
+    flex-wrap: wrap;
+    bottom: 10px;
+  }
   .race-left, .race-right { width: 230px; }
 }
 
 @media (max-height: 800px) and (min-width: 1101px) {
-  .lobby { padding-top: 86px; padding-bottom: 44px; }
+  .lobby { padding-top: 86px; padding-bottom: 74px; }
   .join-card { padding: 16px; }
   .qr-shell { max-width: 180px; margin: 0 auto; }
   .join-hint { font-size: 10.5px; }
   .car-card { min-height: 96px; }
   .section-head h2 { font-size: 27px; }
   .section-head p { display: none; }
+}
+
+@media (max-height: 680px) {
+  .lobby { padding-top: 72px; padding-bottom: 74px; }
+  .join-card { padding: 12px; }
+  .join-head { margin-bottom: 8px; }
+  .join-head h2 { font-size: 16px; }
+  .eyebrow { font-size: 9px; }
+  .qr-shell { width: min(100%, 160px); }
+  .join-hint,
+  .join-url,
+  .admin-hint,
+  .stat-row,
+  .section-head p { display: none; }
+  .btn-primary { padding: 11px 14px; }
+  .car-card { min-height: 78px; padding: 9px; }
+  .car-name { margin-top: 8px; font-size: 12px; }
+  .car-role,
+  .car-mini { display: none; }
+  .car-meter { left: 9px; right: 9px; bottom: 7px; }
 }
