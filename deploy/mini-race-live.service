@@ -1,0 +1,20 @@
+[Unit]
+Description=Mini GP Live — realtime 3D audience racing
+After=network.target
+
+[Service]
+Type=simple
+User=ubuntu
+Group=ubuntu
+WorkingDirectory=/home/ubuntu/projects/mini-race-live
+EnvironmentFile=/etc/mini-race-live.env
+ExecStart=/usr/local/bin/node dist-server/server.mjs
+Restart=always
+RestartSec=3
+KillSignal=SIGTERM
+TimeoutStopSec=10
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

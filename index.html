@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#04060c" />
+    <title>Mini GP Live — Host</title>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+  </head>
+  <body>
+    <div id="app">
+      <canvas id="world"></canvas>
+      <div class="screen-vignette"></div>
+
+      <header class="host-top">
+        <div class="brand">
+          <div class="brand-badge">MGP</div>
+          <div class="brand-copy">
+            <span class="eyebrow">LIVE · MINI GRAND PRIX</span>
+            <h1 id="event-title">Mini GP Live</h1>
+          </div>
+        </div>
+        <div class="top-meta">
+          <div class="live-pill"><span class="live-dot"></span> LIVE</div>
+          <div class="room-mini">ROOM <b id="top-room">----</b></div>
+        </div>
+      </header>
+
+      <section id="lobby" class="overlay lobby">
+        <aside class="join-card">
+          <div class="join-head">
+            <div>
+              <span class="eyebrow">SCAN &amp; GABUNG</span>
+              <h2>Dukung mobilmu.</h2>
+            </div>
+            <div class="room-code">KODE <strong id="room-code">----</strong></div>
+          </div>
+          <div class="qr-shell">
+            <canvas id="qr" width="360" height="360"></canvas>
+            <div class="qr-scanline"></div>
+            <div class="qr-corner tl"></div>
+            <div class="qr-corner tr"></div>
+            <div class="qr-corner bl"></div>
+            <div class="qr-corner br"></div>
+          </div>
+          <p class="join-hint">Buka kamera HP → scan QR → pilih mobil → tap untuk boost.</p>
+          <div id="join-url" class="join-url"></div>
+          <div class="stat-row">
+            <div><strong id="player-count">0</strong><span>pendukung</span></div>
+            <div><strong id="lobby-lap">3</strong><span>lap</span></div>
+            <div><strong>6</strong><span>mobil</span></div>
+          </div>
+          <button id="start-btn" class="btn-primary">
+            <span>Mulai balapan</span><span class="btn-icon">▶</span>
+          </button>
+          <p class="admin-hint">Host: tekan <kbd>S</kbd> untuk mulai</p>
+        </aside>
+
+        <div class="roster">
+          <div class="section-head">
+            <span class="eyebrow">PILIHAN PENONTON</span>
+            <h2>Enam tim. Satu juara.</h2>
+            <p>Setiap tap mengisi energi mobil. Energi penuh memicu turbo.</p>
+          </div>
+          <div id="car-cards" class="car-cards"></div>
+        </div>
+      </section>
+
+      <section id="race-hud" class="overlay race-hud" hidden>
+        <div class="race-left">
+          <div class="lap-pill">
+            <div class="lap-value"><span id="lap-current">1</span><span class="slash">/</span><span id="lap-total">3</span></div>
+            <span class="lap-label">LAP</span>
+          </div>
+          <div id="standings" class="standings"></div>
+        </div>
+
+        <div class="race-center">
+          <div id="countdown" class="countdown" hidden></div>
+          <div id="race-status" class="race-status">MENUNGGU PESERTA</div>
+        </div>
+
+        <div class="race-right">
+          <div class="minimap-shell">
+            <span class="minimap-label">LIVE TRACK</span>
+            <canvas id="minimap" width="360" height="210"></canvas>
+          </div>
+          <div class="support-chip"><strong id="hud-players">0</strong> pendukung aktif</div>
+        </div>
+      </section>
+
+      <section id="finish" class="overlay finish" hidden>
+        <div id="finish-card" class="finish-card">
+          <span class="eyebrow">RACE FINISHED</span>
+          <div id="winner-number" class="winner-number">07</div>
+          <h2 id="winner-title">MERAH MENANG!</h2>
+          <p id="winner-sub">Terima kasih sudah mendukung!</p>
+          <div id="podium" class="podium"></div>
+          <div class="finish-actions">
+            <button id="again-btn" class="btn-primary"><span>Balapan lagi</span><span class="btn-icon">⟲</span></button>
+          </div>
+          <p class="admin-hint">Host: tekan <kbd>R</kbd> untuk reset</p>
+        </div>
+        <canvas id="confetti" class="confetti-canvas"></canvas>
+      </section>
+
+      <div id="admin-bar" class="admin-bar">
+        <button id="btn-start" title="Mulai (S)">▶ Start</button>
+        <button id="btn-reset" title="Reset (R)">⟲ Reset</button>
+        <div class="admin-sep"></div>
+        <button id="cam-auto" class="cam active" title="Kamera otomatis (0)">AUTO</button>
+        <button id="cam-chase" class="cam" title="Chase (1)">CHASE</button>
+        <button id="cam-wide" class="cam" title="Wide (2)">WIDE</button>
+        <button id="cam-finish" class="cam" title="Finish (3)">FINISH</button>
+        <div class="admin-sep"></div>
+        <button id="btn-sound" title="Suara">SOUND ON</button>
+        <button id="btn-fullscreen" title="Fullscreen (F)">⛶</button>
+        <button id="btn-hide" title="Sembunyikan kontrol (H)">HIDE</button>
+      </div>
+
+      <div id="toast" class="toast"></div>
+      <div id="conn-banner" class="conn-banner" hidden>Menghubungkan ulang ke server…</div>
+      <div id="reloading-note" class="reloading-note" hidden>Menyiapkan room…</div>
+    </div>
+    <script type="module" src="/src/host/main.ts"></script>
+  </body>
+</html>
