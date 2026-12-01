@@ -19,6 +19,9 @@ export const RACE = {
   turboSeconds: 2.4,
   turboCooldownSeconds: 4.6,
   boostSpeedMultiplier: 1.36,
+  // Extra speed on top of boostSpeedMultiplier for the most-supported car.
+  // Keeps the audience's team choice meaningful even when every car is full.
+  supportBoostBonus: 0.22,
   rubberBandMax: 0.075,
   rubberBandDistance: 24,
 

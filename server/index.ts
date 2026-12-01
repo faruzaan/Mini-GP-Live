@@ -296,6 +296,7 @@ setInterval(() => {
   for (const room of manager.rooms.values()) {
     const beforePhase = room.engine.phase;
     const beforeWinner = room.engine.winnerCarId;
+    room.engine.setSupporters(room.supporterCounts());
     room.engine.tick(now);
     const state = room.state();
 

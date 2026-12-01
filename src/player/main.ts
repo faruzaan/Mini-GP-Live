@@ -257,7 +257,7 @@ function updatePickUI(): void {
     : 'DUKUNG TIM-MU';
   pickSub.textContent = selected
     ? `Kamu mendukung ${selected.name}. Tap secepat mungkin saat balapan dimulai.`
-    : 'Tap mobil yang ingin kamu dorong sampai finis.';
+    : 'Tap mobil yang ingin kamu dorong sampai finis. Tim teramai mendapat turbo lebih kuat.';
   for (const [carId, refs] of carRefs) {
     const isSelected = myCarId === carId;
     refs.button.classList.toggle('selected', isSelected);

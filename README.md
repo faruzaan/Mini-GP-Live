@@ -42,6 +42,8 @@ otomatis saat layar dipakai sebagai browser source OBS.
 - **QR + room code**: penonton bisa join dari kamera HP tanpa install.
 - **Boost berbasis tap**: batas tap per pemain, batch 200 ms, energi mobil
   bersama, turbo 2,4 detik, cooldown, dan rubber band agar balapan tetap ketat.
+  Jumlah pendukung juga menambah kekuatan turbo (tim teramai boost-nya lebih
+  kuat), jadi memilih pihak tetap berpengaruh saat semua mobil penuh energi.
 - **Enam mobil** dengan nama, warna, dan nomor yang mudah dikonfigurasi.
 - **Tahan reconnect**: refresh HP atau host tidak menghilangkan room selama
   server hidup.

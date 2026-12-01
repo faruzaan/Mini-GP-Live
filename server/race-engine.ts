@@ -30,9 +30,21 @@ export class RaceEngine {
   private cars: CarRuntime[] = [];
   private lastTick = 0;
   private standings: CarId[] = [];
+  private supporters: Record<CarId, number> = {
+    merah: 0,
+    biru: 0,
+    hijau: 0,
+    kuning: 0,
+    ungu: 0,
+    oranye: 0,
+  };
 
   constructor() {
     this.resetCars();
+  }
+
+  setSupporters(counts: Record<CarId, number>): void {
+    this.supporters = counts;
   }
 
   private resetCars(): void {
@@ -110,6 +122,7 @@ export class RaceEngine {
 
     const raceDistance = TRACK_LENGTH * RACE.laps;
     const leaderProgress = Math.max(...this.cars.map((car) => car.progress));
+    const maxSupporters = Math.max(1, ...Object.values(this.supporters));
 
     for (const car of this.cars) {
       if (car.turboRemaining > 0) car.turboRemaining = Math.max(0, car.turboRemaining - dt);
@@ -142,7 +155,9 @@ export class RaceEngine {
       const base = BASE_SPEED * sample.speedFactor;
       const gap = Math.max(0, leaderProgress - car.progress);
       const rubber = 1 + Math.min(RACE.rubberBandMax, (gap / RACE.rubberBandDistance) * RACE.rubberBandMax);
-      const boost = car.turboRemaining > 0 ? RACE.boostSpeedMultiplier : 1;
+      const supportRatio = Math.min(1, (this.supporters[car.id] ?? 0) / maxSupporters);
+      const supportBonus = Math.sqrt(supportRatio) * RACE.supportBoostBonus;
+      const boost = car.turboRemaining > 0 ? RACE.boostSpeedMultiplier + supportBonus : 1;
       const targetSpeed = base * rubber * boost * car.form;
       const accel = car.turboRemaining > 0 ? 4.5 : 2.4;
       car.speed += (targetSpeed - car.speed) * Math.min(1, dt * accel);
